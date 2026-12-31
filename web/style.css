@@ -534,10 +534,18 @@ input[aria-invalid='true'] {
   font-size: 1.1875rem;
 }
 
-.home h2 {
+.home-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
   margin-top: clamp(3rem, 8vw, 5.5rem);
   padding-bottom: 0.75rem;
   border-bottom: 1.5px solid var(--ink);
+}
+
+.home h2 {
   font-size: 1.75rem;
 }
 
@@ -569,23 +577,37 @@ input[aria-invalid='true'] {
   text-underline-offset: 0.2em;
 }
 
-.quote-total,
-.quote-state {
+.quote-total {
   text-align: right;
 }
 
-.quote-state {
-  color: var(--ink-soft);
+.quote-states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem 0.75rem;
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.quote-state.accepted {
-  color: var(--ink);
+.quote-state {
+  color: var(--ink-soft);
 }
 
-.quote-state.accepted::before {
-  content: '✓ ';
+.needs-reply {
+  padding: 0.0625rem 0.625rem;
+  border-radius: 3px;
+  background: var(--mark);
+}
+
+.quote-activity {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
 }
 
 /* Creating a quote */
