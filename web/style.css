@@ -480,6 +480,63 @@ input[aria-invalid='true'] {
   overflow-wrap: anywhere;
 }
 
+/* The seller's own notes, so they look like a note on the desk and not part of the sheet. */
+.advice {
+  display: grid;
+  gap: 1rem;
+  max-width: 38rem;
+  margin-bottom: 2rem;
+  padding: 1.25rem;
+  background: var(--desk);
+}
+
+.advice-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.advice [role='status'] {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.advice [role='status']:empty {
+  display: none;
+}
+
+.advice h3 {
+  font-size: 1.375rem;
+}
+
+.advice button:not(.solid) {
+  justify-self: start;
+  background: var(--paper);
+}
+
+.advice-facts {
+  padding-left: 1.125rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  list-style: disc;
+}
+
+.advice blockquote {
+  margin: 0;
+  padding: 1rem;
+  background: var(--paper);
+  color: var(--seller);
+  font-size: 1.125rem;
+  white-space: pre-line;
+}
+
+.advice-old {
+  padding: 0.5rem 0.75rem;
+  background: var(--mark);
+  font-weight: 600;
+}
+
 .composer {
   display: grid;
   gap: 0.75rem;

@@ -89,23 +89,26 @@ export function createQuote(workspaceId: number, body: Record<string, unknown>) 
   return transaction((client) => insertQuote(client, workspaceId, quote))
 }
 
-// A suggestion waits for a decision, and a client message waits for any later seller message.
-// Deciding on a suggestion also answers the messages about that line.
+// A client message waits for any later seller message. Deciding on a suggestion also answers the
+// messages about that line, and while a suggestion is open the price rules cover them.
+export const UNANSWERED_MESSAGE = `exists (
+  select from messages m
+  where m.quote_id = quotes.id and m.sender = 'client'
+    and not exists (
+      select from messages reply
+      where reply.quote_id = quotes.id and reply.sender = 'seller' and reply.id > m.id
+    )
+    and not exists (
+      select from price_history h
+      where h.quote_id = quotes.id and h.line_id = m.line_id
+        and h.event in ('approved', 'rejected', 'countered') and h.created_at > m.created_at
+    )
+    and not exists (select from lines l where l.id = m.line_id and l.suggested_pence is not null)
+)`
+
 const NEEDS_REPLY = `(
   exists (select from lines where quote_id = quotes.id and suggested_pence is not null)
-  or exists (
-    select from messages m
-    where m.quote_id = quotes.id and m.sender = 'client'
-      and not exists (
-        select from messages reply
-        where reply.quote_id = quotes.id and reply.sender = 'seller' and reply.id > m.id
-      )
-      and not exists (
-        select from price_history h
-        where h.quote_id = quotes.id and h.line_id = m.line_id
-          and h.event in ('approved', 'rejected', 'countered') and h.created_at > m.created_at
-      )
-  )
+  or ${UNANSWERED_MESSAGE}
 ) as needs_reply`
 
 export async function listQuotes(workspaceId: number) {

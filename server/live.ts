@@ -40,6 +40,8 @@ export function announceActivity(code: string, owner: number, activity: Activity
 
 const isHere = (room: Room | undefined, role: Role) => [...(room?.members ?? [])].some((m) => m.role === role)
 
+export const isClientOnline = (code: string) => isHere(rooms.get(code), 'client')
+
 // The dashboard always gets the whole list, so a missed message cannot leave someone online forever.
 const onlineClients = (owner: number) => ({
   type: 'presence',

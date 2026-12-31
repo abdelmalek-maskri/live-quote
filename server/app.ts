@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import express, { type ErrorRequestHandler, type Response } from 'express'
 import { recordActivity } from './activity.ts'
+import { suggestAction } from './advice.ts'
 import { COOKIE, readCookie } from './cookie.ts'
 import { announceActivity, announceQuote } from './live.ts'
 import { createQuote, createWorkspace, findWorkspace, listQuotes, loadQuote } from './quotes.ts'
@@ -105,6 +106,10 @@ app.post('/api/quotes/:code/activity', async (req, res) => {
   const { owner, activity } = await recordActivity(code, await findWorkspace(readCookie(req)), req.body ?? {})
   announceActivity(code, owner, activity)
   res.sendStatus(204)
+})
+
+app.post('/api/quotes/:code/advice', async (req, res) => {
+  res.json(await suggestAction(req.params.code, await findWorkspace(readCookie(req))))
 })
 
 app.use('/api', (_req, res) => {
