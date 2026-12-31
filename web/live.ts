@@ -39,6 +39,8 @@ export function stayConnected(path: string, { onJoin, onMessage, onDown }: Handl
     clearTimeout(retry)
     const old = socket
     socket = undefined
+    // Render's proxy can hold back a closing connection for seconds, but it passes on messages.
+    if (old?.readyState === WebSocket.OPEN) old.send('bye')
     old?.close()
     onDown()
   }

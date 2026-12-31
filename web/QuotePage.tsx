@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Conversation } from './Conversation.tsx'
 import { duration, pounds, when } from './format.ts'
 import { LineItem, type Save } from './LineItem.tsx'
-import type { Activity, Presence, Quote } from './types.ts'
+import type { Activity, Message, Presence, Quote } from './types.ts'
 import { useLiveQuote } from './useLiveQuote.ts'
 import { useTracking } from './useTracking.ts'
 
@@ -16,9 +16,10 @@ export function QuotePage({ code }: { code: string }) {
   useEffect(() => {
     if (quote) {
       document.title = `${quote.title} | Live Quote`
-      setReadUpTo((id) => id ?? newest)
+      // On opening, everything the other side wrote since your own last message is still new to you.
+      setReadUpTo((id) => id ?? quote.messages.findLast((m) => m.sender === quote.role)?.id ?? 0)
     }
-  }, [quote, newest])
+  }, [quote])
 
   if (missing) {
     return (
@@ -37,7 +38,7 @@ export function QuotePage({ code }: { code: string }) {
   }
 
   const isSeller = quote.role === 'seller'
-  const unread = quote.messages.filter((m) => m.id > (readUpTo ?? newest) && m.sender !== quote.role).length
+  const unread = quote.messages.filter((m) => m.id > (readUpTo ?? newest) && m.sender !== quote.role)
 
   return (
     <>
@@ -54,12 +55,6 @@ export function QuotePage({ code }: { code: string }) {
             <span>{quote.accepted_at ? 'Agreed total' : 'Total'}</span> <strong>{pounds(quote.total_pence)}</strong>
           </p>
         </div>
-        {unread > 0 && (
-          <a className="unread" href="#messages">
-            {unread === 1 ? '1 new message' : `${unread} new messages`} from{' '}
-            {isSeller ? quote.client_name : quote.seller_name}
-          </a>
-        )}
         {error && (
           <p className="error" role="alert">
             {error} <button onClick={() => setError(undefined)}>Dismiss</button>
@@ -105,7 +100,25 @@ export function QuotePage({ code }: { code: string }) {
           <Conversation quote={quote} busy={busy} save={save} onRead={markRead} />
         </section>
       </main>
+
+      <div className="notice" role="status">
+        {unread.length > 0 && <NewMessages messages={unread} from={isSeller ? quote.client_name : quote.seller_name} />}
+      </div>
     </>
+  )
+}
+
+function NewMessages({ messages, from }: { messages: Message[]; from: string }) {
+  return (
+    <a href={`#message-${messages[0].id}`}>
+      <span className="notice-text">
+        <strong>{messages.length === 1 ? `New message from ${from}` : `${messages.length} new messages from ${from}`}</strong>
+        <span>{messages.at(-1)!.body}</span>
+      </span>
+      <span className="notice-arrow" aria-hidden="true">
+        ↓
+      </span>
+    </a>
   )
 }
 

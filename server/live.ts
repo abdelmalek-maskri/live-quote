@@ -97,13 +97,15 @@ async function join(socket: WebSocket, req: IncomingMessage) {
   else joinQuote(socket, code, owner, owner === workspaceId ? 'seller' : 'client')
 }
 
-export function attachLive(server: Server, heartbeat = 10_000) {
+export function attachLive(server: Server, heartbeat = 5_000) {
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 1024 })
   const answered = new WeakSet<WebSocket>()
 
   wss.on('connection', (socket, req) => {
     answered.add(socket)
     socket.on('pong', () => answered.add(socket))
+    // The only thing a page says here is "bye". Changes always come over HTTP.
+    socket.on('message', () => socket.terminate())
     socket.on('error', (err) => console.error('WebSocket failed:', err.message))
     join(socket, req).catch((err) => {
       console.error('Joining failed:', err)
@@ -111,7 +113,8 @@ export function attachLive(server: Server, heartbeat = 10_000) {
     })
   })
 
-  // A laptop that sleeps or loses its network never says goodbye. Without this it would look online.
+  // A laptop that sleeps or loses its network never says goodbye, and Render's proxy can hold on to a
+  // closed connection. This is what notices, after one to two beats.
   const timer = setInterval(() => {
     for (const socket of wss.clients) {
       if (!answered.has(socket)) {

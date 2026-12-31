@@ -249,17 +249,11 @@ input[aria-invalid='true'] {
   font-size: 1.25rem;
 }
 
-.unread,
 .error {
   display: block;
   padding: 0.625rem 1rem;
   text-align: center;
   font-weight: 600;
-}
-
-.unread {
-  background: var(--mark);
-  color: var(--ink);
 }
 
 .error {
@@ -276,6 +270,80 @@ input[aria-invalid='true'] {
 
 .error button:hover:not(:disabled) {
   background: oklch(0.42 0.16 28);
+}
+
+/* New messages, wherever you are on the page */
+
+.notice {
+  position: fixed;
+  right: clamp(1rem, 4vw, 2.5rem);
+  bottom: clamp(1rem, 4vw, 2rem);
+  z-index: 2;
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
+.notice a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.125rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--mark);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.notice a:hover {
+  background: oklch(0.89 0.14 98);
+}
+
+.notice-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.notice-text span {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice a {
+    animation: arrive 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .message:target .bubble {
+    animation: found 1.6s ease-out;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes found {
+  from {
+    background: var(--mark);
+  }
 }
 
 /* The sheet. Each section is tall enough to be the one in the middle of the screen,
@@ -446,36 +514,103 @@ input[aria-invalid='true'] {
   font-weight: 600;
 }
 
-/* Messages */
+/* Messages. Your own are on the right, the other side's on the left, and price changes run across. */
+
+.messages-help {
+  max-width: 38rem;
+  padding-top: 1rem;
+}
 
 .log {
   display: grid;
-  gap: 1rem;
-  padding: 1.5rem 0;
+  gap: 1.25rem;
+  max-width: 48rem;
+  padding: 1.75rem 0 2.25rem;
 }
 
-.log-head {
-  font-size: 0.9375rem;
-}
-
-.log-head time {
-  margin-left: 0.625rem;
+.log time {
   color: var(--ink-soft);
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
-.by-seller strong,
-.by-seller .log-body {
+.by-seller strong {
   color: var(--seller);
 }
 
-.by-client strong,
-.by-client .log-body {
+.by-client strong {
   color: var(--client);
 }
 
-.log-body {
-  max-width: 38rem;
-  font-size: 1.1875rem;
+.log-day {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.event {
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--rule);
+  font-size: 0.9375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.event + .event {
+  margin-top: -1.25rem;
+  border-top: 0;
+}
+
+.message {
+  display: grid;
+  gap: 0.25rem;
+  justify-self: start;
+  max-width: min(34rem, 86%);
+}
+
+/* Clears the bar at the top, which is taller for the seller on a phone. */
+.message {
+  scroll-margin-top: 3.5rem;
+}
+
+.message.mine {
+  justify-self: end;
+}
+
+.mine .message-head {
+  text-align: right;
+}
+
+.message-head {
+  font-size: 0.9375rem;
+}
+
+.bubble {
+  padding: 0.75rem 1rem;
+  border-radius: 3px 14px 14px;
+}
+
+.mine .bubble {
+  border-radius: 14px 3px 14px 14px;
+}
+
+.by-seller .bubble {
+  background: oklch(0.93 0.035 258);
+}
+
+.by-client .bubble {
+  background: oklch(0.94 0.03 28);
+}
+
+.message-about {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.message-text {
+  font-size: 1.125rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -484,7 +619,7 @@ input[aria-invalid='true'] {
 .advice {
   display: grid;
   gap: 1rem;
-  max-width: 38rem;
+  max-width: 48rem;
   margin-bottom: 2rem;
   padding: 1.25rem;
   background: var(--desk);
@@ -540,7 +675,7 @@ input[aria-invalid='true'] {
 .composer {
   display: grid;
   gap: 0.75rem;
-  max-width: 38rem;
+  max-width: 48rem;
 }
 
 .composer label {
@@ -550,6 +685,7 @@ input[aria-invalid='true'] {
 .composer-foot {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
@@ -560,8 +696,13 @@ input[aria-invalid='true'] {
   font-weight: 400;
 }
 
-.quiet + .log:empty {
-  padding: 0.5rem 0;
+.log:empty {
+  display: none;
+}
+
+.log:empty ~ .composer,
+.log:empty ~ .advice {
+  margin-top: 1.5rem;
 }
 
 /* Home */
