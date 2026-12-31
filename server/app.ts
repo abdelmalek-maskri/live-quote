@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler, type Response } from 'express'
 import { recordActivity } from './activity.ts'
 import { COOKIE, readCookie } from './cookie.ts'
 import { announceActivity, announceQuote } from './live.ts'
-import { createWorkspace, findWorkspace, listQuotes, loadQuote } from './quotes.ts'
+import { createQuote, createWorkspace, findWorkspace, listQuotes, loadQuote } from './quotes.ts'
 import { acceptQuote, decideSuggestion, sendMessage, suggestPrice, updateLine } from './rules.ts'
 
 // Browsers cap cookies at 400 days, so every dashboard load renews it.
@@ -30,6 +30,15 @@ app.use('/api', (_req, res, next) => {
   next()
 })
 app.use('/api', express.json())
+
+app.post('/api/quotes', async (req, res) => {
+  const workspaceId = await findWorkspace(readCookie(req))
+  if (!workspaceId) {
+    res.status(403).json({ error: 'This browser has no workspace yet. Open the dashboard in another tab, then try again here.' })
+    return
+  }
+  res.status(201).json({ code: await createQuote(workspaceId, req.body ?? {}) })
+})
 
 app.get('/api/quotes', async (req, res) => {
   let cookie = readCookie(req)
@@ -99,6 +108,10 @@ app.post('/api/quotes/:code/activity', async (req, res) => {
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' })
+})
+
+app.get('/new', (_req, res) => {
+  res.sendFile('index.html', { root: dist })
 })
 
 app.get('/q/:code', (_req, res) => {

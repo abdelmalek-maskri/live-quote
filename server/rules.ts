@@ -23,24 +23,22 @@ export class Refusal extends Error {
   }
 }
 
-const MAX_PENCE = 2_147_483_647 // the largest value the price column holds
-const MAX_QUANTITY = 100_000 // keeps every total within exact whole pence
+export const MAX_PENCE = 2_147_483_647 // the largest value the price column holds
+export const MAX_QUANTITY = 100_000
 const MAX_MESSAGE = 5_000
 
-function wholeNumber(value: unknown, name: string, min: number, max: number): number {
+export function wholeNumber(value: unknown, name: string, min: number, max: number): number {
   if (!Number.isInteger(value) || (value as number) < min || (value as number) > max) {
     throw new Refusal(400, `${name} must be a whole number from ${min} to ${max}`)
   }
   return value as number
 }
 
-function messageText(value: unknown): string {
+export function requiredText(value: unknown, name: string, max: number): string {
   const text = typeof value === 'string' ? value.trim() : ''
-  if (!text || text.length > MAX_MESSAGE) {
-    throw new Refusal(400, `A message must have 1 to ${MAX_MESSAGE} characters`)
-  }
+  if (!text || text.length > max) throw new Refusal(400, `${name} must have 1 to ${max} characters`)
   // Postgres cannot store a null character.
-  if (text.includes('\0')) throw new Refusal(400, 'A message cannot contain a null character')
+  if (text.includes('\0')) throw new Refusal(400, `${name} cannot contain a null character`)
   return text
 }
 
@@ -157,7 +155,7 @@ export const suggestPrice = (code: string, workspaceId: number | undefined, line
     const line = await lineToChange(change, lineId, body)
     const price = wholeNumber(body.pricePence, 'pricePence', 0, MAX_PENCE)
     if (price >= line.price_pence) throw new Refusal(400, 'A suggestion must be below the current price')
-    const note = body.note === undefined ? undefined : messageText(body.note)
+    const note = body.note === undefined ? undefined : requiredText(body.note, 'The reason', MAX_MESSAGE)
     await record(change, line, 'suggested', price)
     await saveLine(change, { ...line, suggested_pence: price })
     if (note) await saveMessage(change, line.id, note)
@@ -184,7 +182,7 @@ export const decideSuggestion = (code: string, workspaceId: number | undefined, 
 
 export const sendMessage = (code: string, workspaceId: number | undefined, body: Body) =>
   changeQuote(code, workspaceId, async (change) => {
-    const text = messageText(body.body)
+    const text = requiredText(body.body, 'A message', MAX_MESSAGE)
     const lineId = body.lineId === undefined ? null : wholeNumber(body.lineId, 'lineId', 1, MAX_PENCE)
     if (lineId !== null) await findLine(change, lineId)
     await saveMessage(change, lineId, text)

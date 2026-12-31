@@ -43,6 +43,12 @@ export function QuotePage({ code }: { code: string }) {
     <>
       <header className="bar">
         <div className="bar-inner">
+          {/* The client has no list, and opening it would create a workspace for them. */}
+          {isSeller && (
+            <a className="button back" href="/">
+              <span aria-hidden="true">←</span> All quotes
+            </a>
+          )}
           <Status quote={quote} presence={presence} activity={activity} />
           <p className="bar-total">
             <span>{quote.accepted_at ? 'Agreed total' : 'Total'}</span> <strong>{pounds(quote.total_pence)}</strong>
