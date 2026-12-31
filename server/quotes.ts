@@ -1,0 +1,72 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { pool, transaction } from './db.ts'
+
+const newSecret = () => randomBytes(32).toString('base64url')
+const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
+
+// float8 holds whole pence exactly up to 2^53. The driver would return a bigint as a string.
+const TOTAL = `(
+  select coalesce(sum(quantity::bigint * price_pence), 0)::float8
+  from lines where quote_id = quotes.id and included
+) as total_pence`
+
+export async function findWorkspace(cookie: string | undefined): Promise<number | undefined> {
+  if (!cookie) return undefined
+  const { rows } = await pool.query('select id from workspaces where cookie_hash = $1', [hash(cookie)])
+  return rows[0]?.id
+}
+
+export async function createWorkspace() {
+  const cookie = newSecret()
+  const id = await transaction(async (client) => {
+    const workspace = await client.query(
+      'insert into workspaces (cookie_hash) values ($1) returning id',
+      [hash(cookie)],
+    )
+    const quote = await client.query(
+      `insert into quotes (workspace_id, code, title, introduction, seller_name, client_name)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [
+        workspace.rows[0].id,
+        newSecret(),
+        'Sample quote: new website',
+        'A new website for your business, with optional training so your team can update it.',
+        'Sam',
+        'Sarah',
+      ],
+    )
+    await client.query(
+      `insert into lines (quote_id, position, description, optional, price_pence)
+       values ($1, 1, 'Website', false, 400000), ($1, 2, 'Training', true, 50000)`,
+      [quote.rows[0].id],
+    )
+    return workspace.rows[0].id as number
+  })
+  return { id, cookie }
+}
+
+export async function listQuotes(workspaceId: number) {
+  const { rows } = await pool.query(
+    `select code, title, client_name, version, created_at, accepted_at, ${TOTAL}
+     from quotes where workspace_id = $1 order by created_at desc, id desc`,
+    [workspaceId],
+  )
+  return rows
+}
+
+export async function loadQuote(code: string, workspaceId: number | undefined) {
+  const { rows } = await pool.query(
+    `select id, workspace_id, code, title, introduction, seller_name, client_name,
+            version, created_at, accepted_at, ${TOTAL}
+     from quotes where code = $1`,
+    [code],
+  )
+  if (!rows[0]) return undefined
+  const { id, workspace_id, ...quote } = rows[0]
+  const lines = await pool.query(
+    `select id, description, optional, included, quantity, price_pence, suggested_pence, version
+     from lines where quote_id = $1 order by position`,
+    [id],
+  )
+  return { role: workspace_id === workspaceId ? 'seller' : 'client', ...quote, lines: lines.rows }
+}
