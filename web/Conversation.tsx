@@ -1,5 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { AdvicePanel } from './Advice.tsx'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { clock, day, pounds } from './format.ts'
 import type { Save } from './LineItem.tsx'
 import type { PriceEvent, Quote, Role } from './types.ts'
@@ -59,14 +58,20 @@ function entries(quote: Quote): Entry[] {
   return all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 
-type Props = { quote: Quote; busy: boolean; save: Save; onRead: () => void }
+type Props = {
+  quote: Quote
+  text: string
+  setText: (text: string) => void
+  field: RefObject<HTMLTextAreaElement | null>
+  busy: boolean
+  save: Save
+  onRead: () => void
+}
 
-export function Conversation({ quote, busy, save, onRead }: Props) {
-  const [text, setText] = useState('')
+export function Conversation({ quote, text, setText, field, busy, save, onRead }: Props) {
   const [about, setAbout] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const form = useRef<HTMLFormElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
   const other = quote.role === 'seller' ? quote.client_name : quote.seller_name
   const nameOf = (role: Role) =>
     role === quote.role ? 'You' : role === 'seller' ? quote.seller_name : quote.client_name
@@ -91,12 +96,6 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
     setText('')
     setAbout('')
     // The disabled button loses focus, and the page would no longer know the client is in messages.
-    field.current!.focus()
-  }
-
-  function putDraft(draft: string) {
-    // Keeps anything the seller has already written.
-    setText((written) => (written.trim() ? `${written.trimEnd()}\n\n${draft}` : draft))
     field.current!.focus()
   }
 
@@ -135,7 +134,6 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
         ))}
       </ol>
       <div ref={end} />
-      {quote.role === 'seller' && <AdvicePanel quote={quote} onUse={putDraft} />}
       <form ref={form} className="composer" onSubmit={submit}>
         <label>
           Your message to {other}

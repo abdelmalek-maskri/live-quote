@@ -64,7 +64,7 @@ export function AdvicePanel({ quote, onUse }: { quote: Quote; onUse: (draft: str
         )}
       </div>
       {advice && advice.source !== 'none' && advice.draft && (
-        <button onClick={() => onUse(advice.draft!)}>Edit this draft below</button>
+        <button onClick={() => onUse(advice.draft!)}>Use this draft in a message</button>
       )}
     </aside>
   )
