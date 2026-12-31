@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/hanken-grotesk'
+import { pounds } from './format.ts'
+import { QuotePage } from './QuotePage.tsx'
 import './style.css'
 
 type QuoteSummary = { code: string; title: string; client_name: string; total_pence: number }
-
-const pounds = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })
 
 function StartPage() {
   const [quotes, setQuotes] = useState<QuoteSummary[]>()
@@ -24,7 +26,7 @@ function StartPage() {
   }, [])
 
   return (
-    <main>
+    <main className="start">
       <h1>Live Quote</h1>
       <p role="status">
         {failed
@@ -37,13 +39,15 @@ function StartPage() {
         <article key={quote.code}>
           <h2>{quote.title}</h2>
           <p>
-            For {quote.client_name}, total {pounds.format(quote.total_pence / 100)}
+            For {quote.client_name}, total {pounds(quote.total_pence)}
           </p>
-          <a href={`/api/quotes/${quote.code}`}>View the saved data</a>
+          <a href={`/q/${quote.code}`}>Open the quote</a>
         </article>
       ))}
     </main>
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StartPage />)
+const code = /^\/q\/([^/]+)\/?$/.exec(location.pathname)?.[1]
+
+createRoot(document.getElementById('root')!).render(code ? <QuotePage code={code} /> : <StartPage />)
