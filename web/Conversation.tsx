@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { AdvicePanel } from './Advice.tsx'
 import { pounds, when } from './format.ts'
 import type { Save } from './LineItem.tsx'
 import type { PriceEvent, Quote, Role } from './types.ts'
@@ -61,6 +62,7 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
   const [about, setAbout] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const form = useRef<HTMLFormElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
   const other = quote.role === 'seller' ? quote.client_name : quote.seller_name
   const nameOf = (role: Role) =>
     role === quote.role ? 'You' : role === 'seller' ? quote.seller_name : quote.client_name
@@ -82,6 +84,12 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
     if (!text.trim() || busy) return
     const saved = await save('POST', '/messages', { body: text, ...(about && { lineId: Number(about) }) })
     if (saved) setText('')
+  }
+
+  function putDraft(draft: string) {
+    // Keeps anything the seller has already written.
+    setText((written) => (written.trim() ? `${written.trimEnd()}\n\n${draft}` : draft))
+    field.current!.focus()
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -108,10 +116,12 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
         ))}
       </ol>
       <div ref={end} />
+      {quote.role === 'seller' && <AdvicePanel quote={quote} onUse={putDraft} />}
       <form ref={form} className="composer" onSubmit={submit}>
         <label>
           Message to {other}
           <textarea
+            ref={field}
             rows={3}
             maxLength={5000}
             value={text}
