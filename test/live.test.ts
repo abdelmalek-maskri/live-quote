@@ -3,31 +3,9 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import { WebSocket } from 'ws'
-import { base, db, openQuote, WEBSITE, type Role } from './setup.ts'
+import { base, db, listen, openQuote, WEBSITE, type Role } from './setup.ts'
 
 type Quote = Awaited<ReturnType<typeof openQuote>>
-
-function listen(url: string, options: ConstructorParameters<typeof WebSocket>[2] = {}) {
-  const socket = new WebSocket(url.replace('http', 'ws'), options)
-  const received: any[] = []
-  let wake = () => {}
-  socket.on('message', (data) => {
-    received.push(JSON.parse(data.toString()))
-    wake()
-  })
-  const closed = new Promise<number>((resolve) => socket.on('close', resolve))
-  async function until(matches: (message: any) => boolean) {
-    const signal = AbortSignal.timeout(3000)
-    while (!received.some(matches)) {
-      await new Promise<void>((resolve, reject) => {
-        wake = resolve
-        signal.onabort = () => reject(new Error(`Not received. Got ${JSON.stringify(received)}`))
-      })
-    }
-    return received.find(matches)
-  }
-  return { socket, received, closed, until }
-}
 
 const open = (q: Quote, role: Role) =>
   listen(`${base}/ws?code=${q.code}`, { headers: role === 'seller' ? { Cookie: q.cookie } : {} })

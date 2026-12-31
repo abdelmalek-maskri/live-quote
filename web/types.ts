@@ -49,3 +49,14 @@ export type Quote = {
 }
 
 export type Presence = { seller: boolean; client: boolean }
+
+export type QuoteSummary = {
+  code: string
+  title: string
+  client_name: string
+  created_at: string
+  accepted_at: string | null
+  total_pence: number
+  needs_reply: boolean
+  activity: Activity
+}

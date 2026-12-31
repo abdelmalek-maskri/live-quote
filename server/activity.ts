@@ -13,17 +13,22 @@ const NEW_VISIT_AFTER = 30 * 60
 // Reports come every 5 seconds. A longer gap means the page was asleep or cut off, so the rest is not counted.
 const LONGEST_GAP = 10
 
-export async function loadActivity(db: Pool | PoolClient, quoteId: number): Promise<Activity> {
-  const { rows } = await db.query<Activity>(
-    `select (array_agg(section order by id desc))[1] as section,
+export async function loadActivities(db: Pool | PoolClient, quoteIds: number[]): Promise<Map<number, Activity>> {
+  const { rows } = await db.query<Activity & { id: number }>(
+    `select q.id,
+            (array_agg(section order by v.id desc))[1] as section,
             coalesce(sum(pricing_seconds), 0) as pricing_seconds,
-            count(*)::int as visits,
+            count(v.id)::int as visits,
             max(last_seen_at) as last_seen_at
-     from visits where quote_id = $1`,
-    [quoteId],
+     from unnest($1::int[]) as q (id) left join visits v on v.quote_id = q.id
+     group by q.id`,
+    [quoteIds],
   )
-  return rows[0]
+  return new Map(rows.map(({ id, ...activity }) => [id, activity]))
 }
+
+export const loadActivity = async (db: Pool | PoolClient, quoteId: number) =>
+  (await loadActivities(db, [quoteId])).get(quoteId)!
 
 // The time since the last report belongs to the section reported then. The server measures it,
 // so two open windows cannot count the same second twice. "start" means the page has just
@@ -58,5 +63,5 @@ export const recordActivity = (code: string, workspaceId: number | undefined, bo
         [visit.id, section, seconds],
       )
     }
-    return loadActivity(client, quote.id)
+    return { owner: quote.workspace_id, activity: await loadActivity(client, quote.id) }
   })

@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { after, before } from 'node:test'
-import type { WebSocketServer } from 'ws'
+import { WebSocket, type WebSocketServer } from 'ws'
 import { startPostgres } from './postgres.ts'
 
 let postgres: Awaited<ReturnType<typeof startPostgres>>
@@ -68,4 +68,26 @@ export async function openQuote() {
     say: (role: Role, body: object) => send(role, 'POST', '/messages', body),
     accept: (quoteVersion: unknown, role: Role = 'client') => send(role, 'POST', '/accept', { quoteVersion }),
   }
+}
+
+export function listen(url: string, options: ConstructorParameters<typeof WebSocket>[2] = {}) {
+  const socket = new WebSocket(url.replace('http', 'ws'), options)
+  const received: any[] = []
+  let wake = () => {}
+  socket.on('message', (data) => {
+    received.push(JSON.parse(data.toString()))
+    wake()
+  })
+  const closed = new Promise<number>((resolve) => socket.on('close', resolve))
+  async function until(matches: (message: any) => boolean) {
+    const signal = AbortSignal.timeout(3000)
+    while (!received.some(matches)) {
+      await new Promise<void>((resolve, reject) => {
+        wake = resolve
+        signal.onabort = () => reject(new Error(`Not received. Got ${JSON.stringify(received)}`))
+      })
+    }
+    return received.find(matches)
+  }
+  return { socket, received, closed, until }
 }

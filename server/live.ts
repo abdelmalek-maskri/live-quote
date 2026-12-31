@@ -2,52 +2,97 @@ import type { IncomingMessage, Server } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import type { Activity } from './activity.ts'
 import { readCookie } from './cookie.ts'
-import { findRole, findWorkspace } from './quotes.ts'
+import { findOwner, findWorkspace } from './quotes.ts'
 import type { Role } from './rules.ts'
 
 type Member = { socket: WebSocket; role: Role }
+type Room = { owner: number; members: Set<Member> }
 
-// Who has each quote open right now, by quote code. This is only correct while one server runs.
-const rooms = new Map<string, Set<Member>>()
+// Who has each quote open right now, by quote code, and who has the dashboard open, by workspace.
+// This is only correct while one server runs.
+const rooms = new Map<string, Room>()
+const dashboards = new Map<number, Set<WebSocket>>()
 
-function tell(code: string, message: object, only?: Role) {
-  const text = JSON.stringify(message)
-  for (const { socket, role } of rooms.get(code) ?? []) {
-    if ((!only || role === only) && socket.readyState === WebSocket.OPEN) socket.send(text)
+function send(socket: WebSocket, message: object) {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+}
+
+function tellRoom(code: string, message: object, only?: Role) {
+  for (const { socket, role } of rooms.get(code)?.members ?? []) {
+    if (!only || role === only) send(socket, message)
   }
 }
 
-export const announceQuote = (code: string) => tell(code, { type: 'quote_changed' })
-
-export const announceActivity = (code: string, activity: Activity) =>
-  tell(code, { type: 'activity', activity }, 'seller')
-
-function announcePresence(code: string) {
-  const roles = [...(rooms.get(code) ?? [])].map((member) => member.role)
-  tell(code, { type: 'presence', seller: roles.includes('seller'), client: roles.includes('client') })
+function tellDashboards(owner: number, message: object) {
+  for (const socket of dashboards.get(owner) ?? []) send(socket, message)
 }
 
+export async function announceQuote(code: string) {
+  tellRoom(code, { type: 'quote_changed' })
+  const owner = dashboards.size > 0 ? await findOwner(code) : undefined
+  if (owner) tellDashboards(owner, { type: 'quote_changed' })
+}
+
+export function announceActivity(code: string, owner: number, activity: Activity) {
+  tellRoom(code, { type: 'activity', activity }, 'seller')
+  tellDashboards(owner, { type: 'activity', code, activity })
+}
+
+const isHere = (room: Room | undefined, role: Role) => [...(room?.members ?? [])].some((m) => m.role === role)
+
+// The dashboard always gets the whole list, so a missed message cannot leave someone online forever.
+const onlineClients = (owner: number) => ({
+  type: 'presence',
+  online: [...rooms].filter(([, room]) => room.owner === owner && isHere(room, 'client')).map(([code]) => code),
+})
+
+function announcePresence(code: string, owner: number) {
+  const room = rooms.get(code)
+  tellRoom(code, { type: 'presence', seller: isHere(room, 'seller'), client: isHere(room, 'client') })
+  tellDashboards(owner, onlineClients(owner))
+}
+
+function joinQuote(socket: WebSocket, code: string, owner: number, role: Role) {
+  const member = { socket, role }
+  const room = rooms.get(code) ?? { owner, members: new Set() }
+  rooms.set(code, room)
+  room.members.add(member)
+  socket.on('close', () => {
+    room.members.delete(member)
+    if (room.members.size === 0) rooms.delete(code)
+    announcePresence(code, owner)
+  })
+  announcePresence(code, owner)
+}
+
+function joinDashboard(socket: WebSocket, workspaceId: number) {
+  const sockets = dashboards.get(workspaceId) ?? new Set()
+  dashboards.set(workspaceId, sockets.add(socket))
+  socket.on('close', () => {
+    sockets.delete(socket)
+    if (sockets.size === 0) dashboards.delete(workspaceId)
+  })
+  send(socket, onlineClients(workspaceId))
+}
+
+// With a quote code this joins the quote. Without one it joins the dashboard.
 async function join(socket: WebSocket, req: IncomingMessage) {
   const { origin, host } = req.headers
-  const code = new URL(req.url ?? '', 'http://localhost').searchParams.get('code') ?? ''
   // Browsers let any site open a WebSocket here, so only our own pages are allowed.
-  const ours = !origin || (URL.canParse(origin) && new URL(origin).host === host)
-  const role = ours ? await findRole(code, await findWorkspace(readCookie(req))) : undefined
-  if (!role) {
-    socket.close(1008, 'Quote not found')
+  if (origin && !(URL.canParse(origin) && new URL(origin).host === host)) {
+    socket.close(1008, 'Not allowed')
+    return
+  }
+  const code = new URL(req.url ?? '', 'http://localhost').searchParams.get('code')
+  const workspaceId = await findWorkspace(readCookie(req))
+  const owner = code === null ? workspaceId : await findOwner(code)
+  if (!owner) {
+    socket.close(1008, 'Not found')
     return
   }
   if (socket.readyState !== WebSocket.OPEN) return
-
-  const member = { socket, role }
-  const room = rooms.get(code) ?? new Set()
-  rooms.set(code, room.add(member))
-  socket.on('close', () => {
-    room.delete(member)
-    if (room.size === 0) rooms.delete(code)
-    announcePresence(code)
-  })
-  announcePresence(code)
+  if (code === null) joinDashboard(socket, owner)
+  else joinQuote(socket, code, owner, owner === workspaceId ? 'seller' : 'client')
 }
 
 export function attachLive(server: Server, heartbeat = 10_000) {
@@ -59,7 +104,7 @@ export function attachLive(server: Server, heartbeat = 10_000) {
     socket.on('pong', () => answered.add(socket))
     socket.on('error', (err) => console.error('WebSocket failed:', err.message))
     join(socket, req).catch((err) => {
-      console.error('Joining a quote failed:', err)
+      console.error('Joining failed:', err)
       socket.close(1011)
     })
   })

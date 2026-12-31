@@ -66,7 +66,7 @@ app.get('/api/quotes/:code', async (req, res) => {
 })
 
 async function finishChange(res: Response, code: string, workspaceId: number | undefined) {
-  announceQuote(code)
+  await announceQuote(code)
   await sendQuote(res, code, workspaceId)
 }
 
@@ -102,7 +102,8 @@ app.post('/api/quotes/:code/accept', async (req, res) => {
 
 app.post('/api/quotes/:code/activity', async (req, res) => {
   const { code } = req.params
-  announceActivity(code, await recordActivity(code, await findWorkspace(readCookie(req)), req.body ?? {}))
+  const { owner, activity } = await recordActivity(code, await findWorkspace(readCookie(req)), req.body ?? {})
+  announceActivity(code, owner, activity)
   res.sendStatus(204)
 })
 
