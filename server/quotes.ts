@@ -63,10 +63,26 @@ export async function loadQuote(code: string, workspaceId: number | undefined) {
   )
   if (!rows[0]) return undefined
   const { id, workspace_id, ...quote } = rows[0]
-  const lines = await pool.query(
-    `select id, description, optional, included, quantity, price_pence, suggested_pence, version
-     from lines where quote_id = $1 order by position`,
-    [id],
-  )
-  return { role: workspace_id === workspaceId ? 'seller' : 'client', ...quote, lines: lines.rows }
+  // The version is read before the lines. If a change lands in between, the page holds an old
+  // version with newer lines, so accepting is refused rather than agreeing to an unseen price.
+  const [lines, messages, history] = await Promise.all([
+    pool.query(
+      `select id, description, optional, included, quantity, price_pence, suggested_pence, version
+       from lines where quote_id = $1 order by position`,
+      [id],
+    ),
+    pool.query('select id, line_id, sender, body, created_at from messages where quote_id = $1 order by id', [id]),
+    pool.query(
+      `select id, line_id, actor, event, old_pence, new_pence, created_at
+       from price_history where quote_id = $1 order by id`,
+      [id],
+    ),
+  ])
+  return {
+    role: workspace_id === workspaceId ? 'seller' : 'client',
+    ...quote,
+    lines: lines.rows,
+    messages: messages.rows,
+    history: history.rows,
+  }
 }
