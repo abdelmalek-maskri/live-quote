@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AdvicePanel } from './Advice.tsx'
 import { Conversation } from './Conversation.tsx'
 import { duration, pounds, when } from './format.ts'
 import { LineItem, type Save } from './LineItem.tsx'
@@ -10,6 +11,8 @@ import { useTracking } from './useTracking.ts'
 export function QuotePage({ code }: { code: string }) {
   const { quote, activity, presence, missing, error, setError, busy, save } = useLiveQuote(code)
   const [readUpTo, setReadUpTo] = useState<number>()
+  const [text, setText] = useState('')
+  const field = useRef<HTMLTextAreaElement>(null)
   useTracking(code, quote?.role === 'client')
 
   const newest = Math.max(0, ...[...(quote?.messages ?? []), ...(quote?.history ?? [])].map((e) => Date.parse(e.created_at)))
@@ -37,6 +40,12 @@ export function QuotePage({ code }: { code: string }) {
         <p role="status">{error ?? 'Opening the quote…'}</p>
       </main>
     )
+  }
+
+  function putDraft(draft: string) {
+    // Keeps anything the seller has already written.
+    setText((written) => (written.trim() ? `${written.trimEnd()}\n\n${draft}` : draft))
+    field.current!.focus()
   }
 
   const isSeller = quote.role === 'seller'
@@ -72,7 +81,10 @@ export function QuotePage({ code }: { code: string }) {
           <h1>{quote.title}</h1>
           <p className="lead">{quote.introduction}</p>
           {isSeller ? (
-            <CopyLink code={quote.code} />
+            <>
+              <CopyLink code={quote.code} />
+              <AdvicePanel quote={quote} onUse={putDraft} />
+            </>
           ) : (
             <p className="tracking">
               While you read, {quote.seller_name} can see when you are online, which section you are on, how long you
@@ -99,7 +111,7 @@ export function QuotePage({ code }: { code: string }) {
 
         <section id="messages" data-section="messages">
           <h2>Messages</h2>
-          <Conversation quote={quote} busy={busy} save={save} onRead={markRead} />
+          <Conversation quote={quote} text={text} setText={setText} field={field} busy={busy} save={save} onRead={markRead} />
         </section>
       </main>
 
@@ -111,17 +123,15 @@ export function QuotePage({ code }: { code: string }) {
 }
 
 function heading(news: News[], from: string) {
-  const suggestions = news.filter((n) => n.kind === 'suggestion').length
-  if (news.length === 1) return suggestions ? `${from} suggests a new price` : `New message from ${from}`
-  const what = suggestions === 0 ? 'messages' : suggestions === news.length ? 'price suggestions' : 'updates'
-  return `${news.length} new ${what} from ${from}`
+  if (news.length === 1) return news[0].title
+  return `${news.length} new ${news.every((n) => n.kind === 'message') ? 'messages' : 'updates'} from ${from}`
 }
 
 function Notice({ news, from, onRead }: { news: News[]; from: string; onRead: (at: number) => void }) {
   const first = news[0]
   return (
-    // Messages count as read at the end of the conversation. A suggestion is above it, so following the link is enough.
-    <a href={`#${first.anchor}`} onClick={() => first.kind === 'suggestion' && onRead(first.at)}>
+    // Messages count as read at the end of the conversation. A price is above it, so following the link is enough.
+    <a href={`#${first.anchor}`} onClick={() => first.kind === 'price' && onRead(first.at)}>
       <span className="notice-text">
         <strong>{heading(news, from)}</strong>
         <span>{news.at(-1)!.text}</span>

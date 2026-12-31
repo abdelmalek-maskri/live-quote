@@ -34,6 +34,21 @@ test('a suggestion with a reason is announced once, by its message', () => {
   assert.deepEqual(anchors({ ...quote, messages: [{ ...reason, created_at: at(12) }] }), ['message-6', 'line-1'])
 })
 
-test('the client is not told about their own messages and suggestions', () => {
-  assert.deepEqual(anchors({ ...quote, role: 'client' }), [])
+test('the client is told what the seller decided, but not about their own suggestions', () => {
+  const client = { ...quote, role: 'client', seller_name: 'Sam' } as Quote
+  assert.deepEqual(anchors(client), ['line-2'])
+  const latest = (event: string, old_pence: number, new_pence: number) => {
+    const decision = { id: 5, line_id: 1, actor: 'seller', event, old_pence, new_pence, created_at: at(40) }
+    const { title, text } = newsSince({ ...client, history: [...quote.history, decision] } as Quote, 30_000)[0]
+    return `${title}: ${text}`
+  }
+  assert.equal(latest('approved', 400000, 350000), 'Sam approved your price: Website is now £3,500, was £4,000')
+  assert.equal(latest('rejected', 400000, 350000), 'Sam rejected your price: Website stays £4,000')
+  assert.equal(latest('countered', 400000, 370000), 'Sam set a new price: Website is now £3,700, was £4,000')
+  assert.equal(latest('countered', 400000, 400000), 'Sam kept the price: Website stays £4,000')
+  assert.equal(latest('changed', 400000, 420000), 'Sam set a new price: Website is now £4,200, was £4,000')
+})
+
+test('prices are not announced after acceptance, but messages are', () => {
+  assert.deepEqual(anchors({ ...quote, accepted_at: at(50) }), ['message-7'])
 })

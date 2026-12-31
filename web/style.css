@@ -621,7 +621,7 @@ input[aria-invalid='true'] {
   display: grid;
   gap: 1rem;
   max-width: 48rem;
-  margin-bottom: 2rem;
+  margin-top: 2rem;
   padding: 1.25rem;
   background: var(--desk);
 }
@@ -701,8 +701,7 @@ input[aria-invalid='true'] {
   display: none;
 }
 
-.log:empty ~ .composer,
-.log:empty ~ .advice {
+.log:empty ~ .composer {
   margin-top: 1.5rem;
 }
 
