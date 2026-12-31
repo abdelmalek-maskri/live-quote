@@ -123,17 +123,15 @@ export function QuotePage({ code }: { code: string }) {
 }
 
 function heading(news: News[], from: string) {
-  const suggestions = news.filter((n) => n.kind === 'suggestion').length
-  if (news.length === 1) return suggestions ? `${from} suggests a new price` : `New message from ${from}`
-  const what = suggestions === 0 ? 'messages' : suggestions === news.length ? 'price suggestions' : 'updates'
-  return `${news.length} new ${what} from ${from}`
+  if (news.length === 1) return news[0].title
+  return `${news.length} new ${news.every((n) => n.kind === 'message') ? 'messages' : 'updates'} from ${from}`
 }
 
 function Notice({ news, from, onRead }: { news: News[]; from: string; onRead: (at: number) => void }) {
   const first = news[0]
   return (
-    // Messages count as read at the end of the conversation. A suggestion is above it, so following the link is enough.
-    <a href={`#${first.anchor}`} onClick={() => first.kind === 'suggestion' && onRead(first.at)}>
+    // Messages count as read at the end of the conversation. A price is above it, so following the link is enough.
+    <a href={`#${first.anchor}`} onClick={() => first.kind === 'price' && onRead(first.at)}>
       <span className="notice-text">
         <strong>{heading(news, from)}</strong>
         <span>{news.at(-1)!.text}</span>
