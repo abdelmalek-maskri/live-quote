@@ -446,36 +446,98 @@ input[aria-invalid='true'] {
   font-weight: 600;
 }
 
-/* Messages */
+/* Messages. Your own are on the right, the other side's on the left, and price changes run across. */
+
+.messages-help {
+  max-width: 38rem;
+  padding-top: 1rem;
+}
 
 .log {
   display: grid;
-  gap: 1rem;
-  padding: 1.5rem 0;
+  gap: 1.25rem;
+  max-width: 48rem;
+  padding: 1.75rem 0 2.25rem;
 }
 
-.log-head {
-  font-size: 0.9375rem;
-}
-
-.log-head time {
-  margin-left: 0.625rem;
+.log time {
   color: var(--ink-soft);
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 
-.by-seller strong,
-.by-seller .log-body {
+.by-seller strong {
   color: var(--seller);
 }
 
-.by-client strong,
-.by-client .log-body {
+.by-client strong {
   color: var(--client);
 }
 
-.log-body {
-  max-width: 38rem;
-  font-size: 1.1875rem;
+.log-day {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.event {
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--rule);
+  font-size: 0.9375rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.event + .event {
+  margin-top: -1.25rem;
+  border-top: 0;
+}
+
+.message {
+  display: grid;
+  gap: 0.25rem;
+  justify-self: start;
+  max-width: min(34rem, 86%);
+}
+
+.message.mine {
+  justify-self: end;
+}
+
+.mine .message-head {
+  text-align: right;
+}
+
+.message-head {
+  font-size: 0.9375rem;
+}
+
+.bubble {
+  padding: 0.75rem 1rem;
+  border-radius: 3px 14px 14px;
+}
+
+.mine .bubble {
+  border-radius: 14px 3px 14px 14px;
+}
+
+.by-seller .bubble {
+  background: oklch(0.93 0.035 258);
+}
+
+.by-client .bubble {
+  background: oklch(0.94 0.03 28);
+}
+
+.message-about {
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.message-text {
+  font-size: 1.125rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -484,7 +546,7 @@ input[aria-invalid='true'] {
 .advice {
   display: grid;
   gap: 1rem;
-  max-width: 38rem;
+  max-width: 48rem;
   margin-bottom: 2rem;
   padding: 1.25rem;
   background: var(--desk);
@@ -540,7 +602,7 @@ input[aria-invalid='true'] {
 .composer {
   display: grid;
   gap: 0.75rem;
-  max-width: 38rem;
+  max-width: 48rem;
 }
 
 .composer label {
@@ -550,6 +612,7 @@ input[aria-invalid='true'] {
 .composer-foot {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
@@ -560,8 +623,13 @@ input[aria-invalid='true'] {
   font-weight: 400;
 }
 
-.quiet + .log:empty {
-  padding: 0.5rem 0;
+.log:empty {
+  display: none;
+}
+
+.log:empty ~ .composer,
+.log:empty ~ .advice {
+  margin-top: 1.5rem;
 }
 
 /* Home */

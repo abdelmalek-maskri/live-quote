@@ -22,6 +22,18 @@ export function duration(seconds: number) {
 const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 const dateTime = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
+export const clock = (iso: string) => time.format(new Date(iso))
+
+export function day(iso: string) {
+  const then = new Date(iso)
+  const yesterday = new Date()
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (then.toDateString() === new Date().toDateString()) return 'Today'
+  return then.toDateString() === yesterday.toDateString() ? 'Yesterday' : date.format(then)
+}
+
 export function when(iso: string) {
   const date = new Date(iso)
   return date.toDateString() === new Date().toDateString() ? `today at ${time.format(date)}` : dateTime.format(date)

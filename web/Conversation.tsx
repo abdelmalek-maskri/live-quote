@@ -1,26 +1,30 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { AdvicePanel } from './Advice.tsx'
-import { pounds, when } from './format.ts'
+import { clock, day, pounds } from './format.ts'
 import type { Save } from './LineItem.tsx'
 import type { PriceEvent, Quote, Role } from './types.ts'
 
 type Entry = { key: string; at: string; by: Role; about?: string; text: string; isEvent: boolean }
 
-function describe(event: PriceEvent, line: string) {
-  const price = pounds(event.new_pence)
-  switch (event.event) {
+// Says what happened to the price in full, so nobody has to remember the earlier one.
+function describe({ event, old_pence, new_pence }: PriceEvent, line: string) {
+  const before = pounds(old_pence)
+  const price = pounds(new_pence)
+  switch (event) {
     case 'suggested':
-      return `suggested ${price} for ${line}`
+      return `suggested ${price} for ${line} instead of ${before}`
     case 'approved':
-      return `approved ${price} for ${line}`
+      return `approved the suggestion. ${line} is now ${price}, was ${before}`
     case 'rejected':
-      return `rejected ${price} for ${line}`
+      return `rejected ${price} for ${line}. The price stays ${before}`
     case 'countered':
-      return `countered with ${price} for ${line}`
+      return old_pence === new_pence
+        ? `kept ${line} at ${price}`
+        : `countered with a new price. ${line} is now ${price}, was ${before}`
     case 'changed':
-      return `changed ${line} from ${pounds(event.old_pence)} to ${price}`
+      return `changed the price. ${line} is now ${price}, was ${before}`
     case 'closed':
-      return `accepted, which closed the open suggestion of ${price} for ${line}`
+      return `accepted, so the open suggestion of ${price} for ${line} was closed`
   }
 }
 
@@ -83,7 +87,9 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
     event.preventDefault()
     if (!text.trim() || busy) return
     const saved = await save('POST', '/messages', { body: text, ...(about && { lineId: Number(about) }) })
-    if (saved) setText('')
+    if (!saved) return
+    setText('')
+    setAbout('')
   }
 
   function putDraft(draft: string) {
@@ -101,25 +107,36 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
 
   return (
     <>
-      {list.length === 0 && <p className="quiet">Nothing yet. Ask {other} a question or leave a note here.</p>}
+      <p className="quiet messages-help">Write to {other} here. Price changes are listed too, so you can see how you got to the total.</p>
       <ol className="log" role="log" aria-label="Messages and price changes">
-        {list.map((entry) => (
-          <li key={entry.key} className={`${entry.isEvent ? 'event' : 'message'} by-${entry.by}`}>
-            <p className="log-head">
-              <strong>{nameOf(entry.by)}</strong>
-              {entry.isEvent && ` ${entry.text}`}
-              {entry.about && ` about ${entry.about}`}
-              <time dateTime={entry.at}>{when(entry.at)}</time>
-            </p>
-            {!entry.isEvent && <p className="log-body">{entry.text}</p>}
-          </li>
+        {list.map((entry, i) => (
+          <Fragment key={entry.key}>
+            {day(entry.at) !== (i > 0 ? day(list[i - 1].at) : undefined) && <li className="log-day">{day(entry.at)}</li>}
+            <li className={`${entry.isEvent ? 'event' : 'message'} by-${entry.by} ${entry.by === quote.role ? 'mine' : 'theirs'}`}>
+              {entry.isEvent ? (
+                <p>
+                  <strong>{nameOf(entry.by)}</strong> {entry.text} <time dateTime={entry.at}>{clock(entry.at)}</time>
+                </p>
+              ) : (
+                <>
+                  <p className="message-head">
+                    <strong>{nameOf(entry.by)}</strong> <time dateTime={entry.at}>{clock(entry.at)}</time>
+                  </p>
+                  <div className="bubble">
+                    {entry.about && <p className="message-about">About {entry.about}</p>}
+                    <p className="message-text">{entry.text}</p>
+                  </div>
+                </>
+              )}
+            </li>
+          </Fragment>
         ))}
       </ol>
       <div ref={end} />
       {quote.role === 'seller' && <AdvicePanel quote={quote} onUse={putDraft} />}
       <form ref={form} className="composer" onSubmit={submit}>
         <label>
-          Message to {other}
+          Your message to {other}
           <textarea
             ref={field}
             rows={3}
@@ -131,7 +148,7 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
         </label>
         <div className="composer-foot">
           <label>
-            About
+            This is about
             <select value={about} onChange={(event) => setAbout(event.target.value)}>
               <option value="">the whole quote</option>
               {quote.lines.map((line) => (
@@ -142,9 +159,10 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
             </select>
           </label>
           <button className="solid" disabled={busy || !text.trim()}>
-            Send
+            Send to {other}
           </button>
         </div>
+        <p className="quiet">Press Enter to send, or Shift and Enter for a new line.</p>
       </form>
     </>
   )
