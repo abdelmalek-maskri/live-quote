@@ -16,6 +16,7 @@ Three screens: a dashboard, a form to create a quote, and a quote page with diff
 ## Access
 
 * There is no login. The seller has a workspace through a secure cookie. The client enters through a link with a long random code, which the seller copies and sends outside the app.
+* The first time someone opens the dashboard, the server creates their workspace and one sample quote. Opening a client link never creates a workspace.
 * A seller who opens their own client link gets the seller view and is not tracked.
 
 | | Client | Seller |
@@ -52,7 +53,8 @@ Tracking is a main feature. It tells the seller what the client is doing and dri
 
 * The seller sees live: whether the client is online, which section they are reading, seconds spent on pricing, number of visits, and last seen time.
 * The sections are introduction, pricing and messages.
-* Time counts only while the browser tab is visible.
+* Time counts only while the browser tab is visible. A hidden tab counts as offline: the page disconnects, then reconnects and loads the latest quote when it is visible again.
+* The page reports the section immediately when it changes and also every 5 seconds.
 * A new visit starts after 30 minutes away, so a refresh is the same visit.
 * Activity is saved in Postgres and survives a refresh.
 * The dashboard and the quote page both show it.
@@ -69,7 +71,7 @@ The dashboard marks a quote as needing a reply when it has such a message or an 
 The seller presses a button to ask what to do next.
 
 1. Plain code turns the saved activity and the quote into facts, then finds the matching playbook rules.
-2. If no rule matches, say nothing is needed and skip the AI.
+2. If several suggestions are open, the one with the largest percentage drop drives the advice. If no rule matches, say nothing is needed and skip the AI.
 3. The AI receives only those facts, those rules and the latest messages. It returns one action from the matching rules, a reason, the facts used and a draft message.
 4. The server refuses unknown actions, unknown facts and any draft that contains a price.
 5. If the AI fails, is refused or takes over 8 seconds, show the first matching rule.
