@@ -112,7 +112,7 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
         {list.map((entry, i) => (
           <Fragment key={entry.key}>
             {day(entry.at) !== (i > 0 ? day(list[i - 1].at) : undefined) && <li className="log-day">{day(entry.at)}</li>}
-            <li className={`${entry.isEvent ? 'event' : 'message'} by-${entry.by} ${entry.by === quote.role ? 'mine' : 'theirs'}`}>
+            <li id={entry.key} className={`${entry.isEvent ? 'event' : 'message'} by-${entry.by} ${entry.by === quote.role ? 'mine' : 'theirs'}`}>
               {entry.isEvent ? (
                 <p>
                   <strong>{nameOf(entry.by)}</strong> {entry.text} <time dateTime={entry.at}>{clock(entry.at)}</time>

@@ -249,17 +249,11 @@ input[aria-invalid='true'] {
   font-size: 1.25rem;
 }
 
-.unread,
 .error {
   display: block;
   padding: 0.625rem 1rem;
   text-align: center;
   font-weight: 600;
-}
-
-.unread {
-  background: var(--mark);
-  color: var(--ink);
 }
 
 .error {
@@ -276,6 +270,80 @@ input[aria-invalid='true'] {
 
 .error button:hover:not(:disabled) {
   background: oklch(0.42 0.16 28);
+}
+
+/* New messages, wherever you are on the page */
+
+.notice {
+  position: fixed;
+  right: clamp(1rem, 4vw, 2.5rem);
+  bottom: clamp(1rem, 4vw, 2rem);
+  z-index: 2;
+  max-width: min(24rem, calc(100vw - 2rem));
+}
+
+.notice a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.125rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--mark);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.notice a:hover {
+  background: oklch(0.89 0.14 98);
+}
+
+.notice-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.notice-text span {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 1.25rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notice a {
+    animation: arrive 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .message:target .bubble {
+    animation: found 1.6s ease-out;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@keyframes found {
+  from {
+    background: var(--mark);
+  }
 }
 
 /* The sheet. Each section is tall enough to be the one in the middle of the screen,
@@ -499,6 +567,11 @@ input[aria-invalid='true'] {
   gap: 0.25rem;
   justify-self: start;
   max-width: min(34rem, 86%);
+}
+
+/* Clears the bar at the top, which is taller for the seller on a phone. */
+.message {
+  scroll-margin-top: 3.5rem;
 }
 
 .message.mine {
