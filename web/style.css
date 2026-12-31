@@ -1,34 +1,526 @@
-body {
-  margin: 0;
-  background: #f6f7f5;
-  color: #1d2a26;
-  font: 16px/1.5 system-ui, sans-serif;
+/* Two pens on one sheet: the seller writes in blue ink and the client in red. */
+:root {
+  --paper: oklch(0.985 0.006 160);
+  --desk: oklch(0.945 0.014 165);
+  --ink: oklch(0.27 0.03 190);
+  --ink-soft: oklch(0.47 0.03 190);
+  --rule: oklch(0.86 0.02 170);
+  --seller: oklch(0.45 0.16 258);
+  --client: oklch(0.51 0.18 28);
+  --mark: oklch(0.93 0.12 98);
+  --display: 'Bricolage Grotesque Variable', sans-serif;
+  --body: 'Hanken Grotesk Variable', sans-serif;
 }
 
-main {
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 6rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--ink);
+  font: 1.0625rem/1.55 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--display);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+a {
+  color: var(--seller);
+}
+
+:focus-visible {
+  outline: 3px solid var(--seller);
+  outline-offset: 2px;
+}
+
+.quiet {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.ink-seller {
+  color: var(--seller);
+}
+
+.ink-client {
+  color: var(--client);
+}
+
+/* Controls */
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--desk);
+}
+
+button.solid,
+button.accept {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+button.solid:hover:not(:disabled),
+button.accept:hover:not(:disabled) {
+  background: oklch(0.38 0.04 190);
+}
+
+button.accept {
+  padding: 0.875rem 1.75rem;
+  font-size: 1.1875rem;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+input:not([type='checkbox']),
+select,
+textarea {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 3px;
+  background: var(--paper);
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--client);
+}
+
+.problem {
+  color: var(--client);
+  font-weight: 600;
+}
+
+/* The bar that stays on screen */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0.75rem clamp(1rem, 4vw, 3rem);
+}
+
+.watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 2rem;
+}
+
+.watch dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  font-size: 0.9375rem;
+}
+
+.watch dl div {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.watch dt {
+  color: var(--ink-soft);
+}
+
+.watch dd {
+  font-weight: 600;
+}
+
+.status {
+  font-weight: 650;
+}
+
+.status::before {
+  content: '';
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.status.online::before {
+  background: currentColor;
+}
+
+.bar-total {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bar-total span {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.bar-total strong {
+  font-size: 1.25rem;
+}
+
+.unread,
+.error {
+  display: block;
+  padding: 0.625rem 1rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.unread {
+  background: var(--mark);
+  color: var(--ink);
+}
+
+.error {
+  background: var(--client);
+  color: var(--paper);
+}
+
+.error button {
+  min-height: 2rem;
+  margin-left: 0.75rem;
+  padding: 0.125rem 0.75rem;
+  border-color: currentColor;
+}
+
+.error button:hover:not(:disabled) {
+  background: oklch(0.42 0.16 28);
+}
+
+/* The sheet. Each section is tall enough to be the one in the middle of the screen,
+   because that is how the page knows what the client is reading. */
+
+.sheet {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 4vw, 3rem) 4rem;
+  background: var(--paper);
+}
+
+.sheet section {
+  min-height: 70svh;
+  padding-top: clamp(2.5rem, 7vw, 5rem);
+}
+
+.sheet h1 {
+  max-width: 16ch;
+  margin: 0.75rem 0 1.5rem;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.sheet h2 {
+  padding-bottom: 0.75rem;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 1.75rem;
+}
+
+.lead {
+  max-width: 34rem;
+  font-size: 1.25rem;
+}
+
+.tracking {
+  max-width: 34rem;
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 2.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* Pricing */
+
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11rem 7rem 8rem;
+  gap: 0.75rem 1.5rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.line h3 {
+  font-size: 1.375rem;
+}
+
+.line-off h3,
+.line-off .line-price,
+.line-off .line-total {
+  color: var(--ink-soft);
+}
+
+.label {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.figure {
+  display: block;
+  font-size: 1.1875rem;
+  font-weight: 600;
+}
+
+.struck {
+  text-decoration: line-through 2px var(--client);
+}
+
+.line-price .ink-client {
+  font-size: 1.375rem;
+}
+
+.line-price,
+.line-total {
+  text-align: right;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--client);
+}
+
+.quantity {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.quantity input {
+  width: 5rem;
+}
+
+.quantity button {
+  padding: 0.5rem 0.625rem;
+}
+
+.line-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.price-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 28rem;
+}
+
+.price-form label {
+  font-weight: 600;
+}
+
+.price-form input {
+  display: block;
+  width: 12rem;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 1.25rem 0 2rem;
+  font-family: var(--display);
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+}
+
+.confirm {
+  display: grid;
+  gap: 1rem;
+  font-size: 1.1875rem;
+}
+
+.agreed {
+  max-width: 34rem;
+  padding: 1rem 1.25rem;
+  border: 1.5px solid var(--ink);
+  font-weight: 600;
+}
+
+/* Messages */
+
+.log {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem 0;
+}
+
+.log-head {
+  font-size: 0.9375rem;
+}
+
+.log-head time {
+  margin-left: 0.625rem;
+  color: var(--ink-soft);
+}
+
+.by-seller strong,
+.by-seller .log-body {
+  color: var(--seller);
+}
+
+.by-client strong,
+.by-client .log-body {
+  color: var(--client);
+}
+
+.log-body {
+  max-width: 38rem;
+  font-size: 1.1875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.composer {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 38rem;
+}
+
+.composer label {
+  font-weight: 600;
+}
+
+.composer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.composer select {
+  max-width: 14rem;
+  margin-left: 0.5rem;
+  font-weight: 400;
+}
+
+.quiet + .log:empty {
+  padding: 0.5rem 0;
+}
+
+/* Small pages */
+
+.start,
+.notice-page {
   max-width: 40rem;
   margin: 0 auto;
   padding: 3rem 1.25rem;
 }
 
-article {
+.start article {
   margin-top: 1.5rem;
-  padding: 1.25rem;
-  border: 1px solid #d5dbd7;
-  border-radius: 8px;
-  background: #fff;
+  padding: 1.25rem 0;
+  border-top: 1.5px solid var(--ink);
 }
 
-h1,
-h2,
-article p {
-  margin: 0 0 0.5rem;
-}
+@media (max-width: 44rem) {
+  .bar-inner {
+    align-items: flex-start;
+  }
 
-h2 {
-  font-size: 1.125rem;
-}
+  .line {
+    grid-template-columns: 1fr 1fr;
+  }
 
-a {
-  color: #0b6650;
+  .line-what,
+  .line-quantity {
+    grid-column: 1 / -1;
+  }
+
+  .line-price {
+    text-align: left;
+  }
 }

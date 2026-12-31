@@ -1,67 +1,6 @@
 import assert from 'node:assert/strict'
-import type { Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { after, before, test } from 'node:test'
-import { startPostgres } from './postgres.ts'
-
-let postgres: Awaited<ReturnType<typeof startPostgres>>
-let db: typeof import('../server/db.ts')
-let server: Server
-let base: string
-
-before(async () => {
-  postgres = await startPostgres()
-  process.env.DATABASE_URL = postgres.url
-  // db.ts reads DATABASE_URL when it loads, so these imports must come after it is set.
-  db = await import('../server/db.ts')
-  const { app } = await import('../server/app.ts')
-  await db.createTables()
-  server = app.listen(0)
-  await new Promise((resolve) => server.once('listening', resolve))
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/quotes`
-})
-
-after(async () => {
-  server?.closeAllConnections()
-  server?.close()
-  await db?.pool.end()
-  postgres?.stop()
-})
-
-type Role = 'seller' | 'client'
-const WEBSITE = 0
-const TRAINING = 1
-
-// Each test negotiates its own copy of the sample quote: website 4000 pounds, training 500 pounds.
-async function openQuote() {
-  const dashboard = await fetch(base)
-  const cookie = dashboard.headers.get('set-cookie')!.split(';')[0]
-  const [{ code }] = await dashboard.json()
-
-  async function send(role: Role, method: string, path: string, body?: unknown) {
-    const res = await fetch(`${base}/${code}${path}`, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(role === 'seller' && { Cookie: cookie }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    return { status: res.status, body: await res.json() }
-  }
-  const load = async () => (await send('client', 'GET', '')).body
-  const ids: number[] = (await load()).lines.map((line: { id: number }) => line.id)
-
-  return {
-    ids,
-    send,
-    load,
-    change: (role: Role, line: number, body: object) => send(role, 'PATCH', `/lines/${ids[line]}`, body),
-    suggest: (line: number, body: object, role: Role = 'client') =>
-      send(role, 'POST', `/lines/${ids[line]}/suggestion`, body),
-    decide: (line: number, body: object, role: Role = 'seller') =>
-      send(role, 'POST', `/lines/${ids[line]}/decision`, body),
-    say: (role: Role, body: object) => send(role, 'POST', '/messages', body),
-    accept: (quoteVersion: unknown, role: Role = 'client') => send(role, 'POST', '/accept', { quoteVersion }),
-  }
-}
+import { test } from 'node:test'
+import { base, openQuote, TRAINING, WEBSITE } from './setup.ts'
 
 const events = (quote: { history: { actor: string; event: string; old_pence: number; new_pence: number }[] }) =>
   quote.history.map((h) => [h.actor, h.event, h.old_pence, h.new_pence])
@@ -295,8 +234,8 @@ test('a price change and an acceptance at the same moment never both succeed', a
 
 test('unreadable requests and unknown quotes get a clear answer', async () => {
   const headers = { 'Content-Type': 'application/json' }
-  const broken = await fetch(`${base}/anything/accept`, { method: 'POST', headers, body: '{' })
+  const broken = await fetch(`${base}/api/quotes/anything/accept`, { method: 'POST', headers, body: '{' })
   assert.equal(broken.status, 400)
-  const unknown = await fetch(`${base}/unknown/accept`, { method: 'POST', headers, body: '{"quoteVersion":1}' })
+  const unknown = await fetch(`${base}/api/quotes/unknown/accept`, { method: 'POST', headers, body: '{"quoteVersion":1}' })
   assert.equal(unknown.status, 404)
 })
