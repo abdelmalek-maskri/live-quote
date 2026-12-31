@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
+import type { PoolClient } from 'pg'
 import { loadActivity } from './activity.ts'
 import { pool, transaction } from './db.ts'
-import type { Role } from './rules.ts'
+import { MAX_PENCE, MAX_QUANTITY, Refusal, requiredText, wholeNumber, type Role } from './rules.ts'
 
 const newSecret = () => randomBytes(32).toString('base64url')
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
@@ -18,33 +19,74 @@ export async function findWorkspace(cookie: string | undefined): Promise<number 
   return rows[0]?.id
 }
 
+type NewLine = { description: string; optional: boolean; quantity: number; pricePence: number }
+type NewQuote = { title: string; introduction: string; sellerName: string; clientName: string; lines: NewLine[] }
+
+const SAMPLE: NewQuote = {
+  title: 'Sample quote: new website',
+  introduction: 'A new website for your business, with optional training so your team can update it.',
+  sellerName: 'Sam',
+  clientName: 'Sarah',
+  lines: [
+    { description: 'Website', optional: false, quantity: 1, pricePence: 400000 },
+    { description: 'Training', optional: true, quantity: 1, pricePence: 50000 },
+  ],
+}
+
+// With the largest price and quantity, more lines could push a total past exact whole pence.
+const MAX_LINES = 40
+
+function readNewQuote(body: Record<string, unknown>): NewQuote {
+  if (!Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > MAX_LINES) {
+    throw new Refusal(400, `A quote must have 1 to ${MAX_LINES} lines`)
+  }
+  return {
+    title: requiredText(body.title, 'The title', 120),
+    introduction: requiredText(body.introduction, 'The introduction', 5000),
+    sellerName: requiredText(body.sellerName, 'Your name', 80),
+    clientName: requiredText(body.clientName, 'The client name', 80),
+    lines: body.lines.map((line, i) => {
+      if (typeof line?.optional !== 'boolean') throw new Refusal(400, `Line ${i + 1}: optional must be true or false`)
+      return {
+        description: requiredText(line.description, `Line ${i + 1}: the description`, 200),
+        optional: line.optional,
+        quantity: wholeNumber(line.quantity, `Line ${i + 1}: quantity`, 1, MAX_QUANTITY),
+        pricePence: wholeNumber(line.pricePence, `Line ${i + 1}: pricePence`, 0, MAX_PENCE),
+      }
+    }),
+  }
+}
+
+async function insertQuote(client: PoolClient, workspaceId: number, quote: NewQuote): Promise<string> {
+  const code = newSecret()
+  const { rows } = await client.query(
+    `insert into quotes (workspace_id, code, title, introduction, seller_name, client_name)
+     values ($1, $2, $3, $4, $5, $6) returning id`,
+    [workspaceId, code, quote.title, quote.introduction, quote.sellerName, quote.clientName],
+  )
+  for (const [i, line] of quote.lines.entries()) {
+    await client.query(
+      `insert into lines (quote_id, position, description, optional, quantity, price_pence)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [rows[0].id, i + 1, line.description, line.optional, line.quantity, line.pricePence],
+    )
+  }
+  return code
+}
+
 export async function createWorkspace() {
   const cookie = newSecret()
   const id = await transaction(async (client) => {
-    const workspace = await client.query(
-      'insert into workspaces (cookie_hash) values ($1) returning id',
-      [hash(cookie)],
-    )
-    const quote = await client.query(
-      `insert into quotes (workspace_id, code, title, introduction, seller_name, client_name)
-       values ($1, $2, $3, $4, $5, $6) returning id`,
-      [
-        workspace.rows[0].id,
-        newSecret(),
-        'Sample quote: new website',
-        'A new website for your business, with optional training so your team can update it.',
-        'Sam',
-        'Sarah',
-      ],
-    )
-    await client.query(
-      `insert into lines (quote_id, position, description, optional, price_pence)
-       values ($1, 1, 'Website', false, 400000), ($1, 2, 'Training', true, 50000)`,
-      [quote.rows[0].id],
-    )
-    return workspace.rows[0].id as number
+    const { rows } = await client.query('insert into workspaces (cookie_hash) values ($1) returning id', [hash(cookie)])
+    await insertQuote(client, rows[0].id, SAMPLE)
+    return rows[0].id as number
   })
   return { id, cookie }
+}
+
+export function createQuote(workspaceId: number, body: Record<string, unknown>) {
+  const quote = readNewQuote(body)
+  return transaction((client) => insertQuote(client, workspaceId, quote))
 }
 
 export async function listQuotes(workspaceId: number) {
