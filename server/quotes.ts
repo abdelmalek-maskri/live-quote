@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { loadActivity } from './activity.ts'
 import { pool, transaction } from './db.ts'
+import type { Role } from './rules.ts'
 
 const newSecret = () => randomBytes(32).toString('base64url')
 const hash = (secret: string) => createHash('sha256').update(secret).digest('hex')
@@ -54,6 +56,12 @@ export async function listQuotes(workspaceId: number) {
   return rows
 }
 
+export async function findRole(code: string, workspaceId: number | undefined): Promise<Role | undefined> {
+  const { rows } = await pool.query('select workspace_id from quotes where code = $1', [code])
+  if (!rows[0]) return undefined
+  return rows[0].workspace_id === workspaceId ? 'seller' : 'client'
+}
+
 export async function loadQuote(code: string, workspaceId: number | undefined) {
   const { rows } = await pool.query(
     `select id, workspace_id, code, title, introduction, seller_name, client_name,
@@ -65,7 +73,8 @@ export async function loadQuote(code: string, workspaceId: number | undefined) {
   const { id, workspace_id, ...quote } = rows[0]
   // The version is read before the lines. If a change lands in between, the page holds an old
   // version with newer lines, so accepting is refused rather than agreeing to an unseen price.
-  const [lines, messages, history] = await Promise.all([
+  const isSeller = workspace_id === workspaceId
+  const [lines, messages, history, activity] = await Promise.all([
     pool.query(
       `select id, description, optional, included, quantity, price_pence, suggested_pence, version
        from lines where quote_id = $1 order by position`,
@@ -77,12 +86,14 @@ export async function loadQuote(code: string, workspaceId: number | undefined) {
        from price_history where quote_id = $1 order by id`,
       [id],
     ),
+    isSeller ? loadActivity(pool, id) : undefined,
   ])
   return {
-    role: workspace_id === workspaceId ? 'seller' : 'client',
+    role: isSeller ? 'seller' : 'client',
     ...quote,
     lines: lines.rows,
     messages: messages.rows,
     history: history.rows,
+    activity,
   }
 }

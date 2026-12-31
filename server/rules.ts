@@ -44,7 +44,7 @@ function messageText(value: unknown): string {
   return text
 }
 
-function requireRole({ role }: Change, allowed: Role) {
+export function requireRole({ role }: Change, allowed: Role) {
   if (role !== allowed) throw new Refusal(403, `Only the ${allowed} can do this`)
 }
 
@@ -54,7 +54,11 @@ function requireOpen({ quote }: Change) {
 
 // Every change locks the quote row first, so changes to one quote happen one at a time and a
 // price cannot move halfway through an acceptance.
-function changeQuote(code: string, workspaceId: number | undefined, run: (change: Change) => Promise<void>) {
+export function changeQuote<T>(
+  code: string,
+  workspaceId: number | undefined,
+  run: (change: Change) => Promise<T>,
+) {
   return transaction(async (client) => {
     const { rows } = await client.query<Quote>(
       'select id, workspace_id, version, accepted_at from quotes where code = $1 for update',
@@ -62,7 +66,7 @@ function changeQuote(code: string, workspaceId: number | undefined, run: (change
     )
     const quote = rows[0]
     if (!quote) throw new Refusal(404, 'Quote not found')
-    await run({ client, quote, role: quote.workspace_id === workspaceId ? 'seller' : 'client' })
+    return run({ client, quote, role: quote.workspace_id === workspaceId ? 'seller' : 'client' })
   })
 }
 

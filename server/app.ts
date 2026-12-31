@@ -1,14 +1,15 @@
 import { fileURLToPath } from 'node:url'
-import express, { type ErrorRequestHandler, type Request, type Response } from 'express'
+import express, { type ErrorRequestHandler, type Response } from 'express'
+import { recordActivity } from './activity.ts'
+import { COOKIE, readCookie } from './cookie.ts'
+import { announceActivity, announceQuote } from './live.ts'
 import { createWorkspace, findWorkspace, listQuotes, loadQuote } from './quotes.ts'
 import { acceptQuote, decideSuggestion, sendMessage, suggestPrice, updateLine } from './rules.ts'
 
-const COOKIE = 'workspace'
 // Browsers cap cookies at 400 days, so every dashboard load renews it.
 const COOKIE_AGE = 400 * 24 * 60 * 60 * 1000
 
-const readCookie = (req: Request) =>
-  req.headers.cookie?.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
+const dist = fileURLToPath(new URL('../dist', import.meta.url))
 
 // Anything that is not a plain id becomes 0, which no line has.
 const lineId = (text: string) => (/^\d{1,9}$/.test(text) ? Number(text) : 0)
@@ -55,41 +56,57 @@ app.get('/api/quotes/:code', async (req, res) => {
   await sendQuote(res, req.params.code, await findWorkspace(readCookie(req)))
 })
 
+async function finishChange(res: Response, code: string, workspaceId: number | undefined) {
+  announceQuote(code)
+  await sendQuote(res, code, workspaceId)
+}
+
 app.patch('/api/quotes/:code/lines/:id', async (req, res) => {
   const workspaceId = await findWorkspace(readCookie(req))
   await updateLine(req.params.code, workspaceId, lineId(req.params.id), req.body ?? {})
-  await sendQuote(res, req.params.code, workspaceId)
+  await finishChange(res, req.params.code, workspaceId)
 })
 
 app.post('/api/quotes/:code/lines/:id/suggestion', async (req, res) => {
   const workspaceId = await findWorkspace(readCookie(req))
   await suggestPrice(req.params.code, workspaceId, lineId(req.params.id), req.body ?? {})
-  await sendQuote(res, req.params.code, workspaceId)
+  await finishChange(res, req.params.code, workspaceId)
 })
 
 app.post('/api/quotes/:code/lines/:id/decision', async (req, res) => {
   const workspaceId = await findWorkspace(readCookie(req))
   await decideSuggestion(req.params.code, workspaceId, lineId(req.params.id), req.body ?? {})
-  await sendQuote(res, req.params.code, workspaceId)
+  await finishChange(res, req.params.code, workspaceId)
 })
 
 app.post('/api/quotes/:code/messages', async (req, res) => {
   const workspaceId = await findWorkspace(readCookie(req))
   await sendMessage(req.params.code, workspaceId, req.body ?? {})
-  await sendQuote(res, req.params.code, workspaceId)
+  await finishChange(res, req.params.code, workspaceId)
 })
 
 app.post('/api/quotes/:code/accept', async (req, res) => {
   const workspaceId = await findWorkspace(readCookie(req))
   await acceptQuote(req.params.code, workspaceId, req.body ?? {})
-  await sendQuote(res, req.params.code, workspaceId)
+  await finishChange(res, req.params.code, workspaceId)
+})
+
+app.post('/api/quotes/:code/activity', async (req, res) => {
+  const { code } = req.params
+  announceActivity(code, await recordActivity(code, await findWorkspace(readCookie(req)), req.body ?? {}))
+  res.sendStatus(204)
 })
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' })
 })
 
-app.use(express.static(fileURLToPath(new URL('../dist', import.meta.url))))
+app.get('/q/:code', (_req, res) => {
+  res.set('X-Robots-Tag', 'noindex')
+  res.sendFile('index.html', { root: dist })
+})
+
+app.use(express.static(dist))
 
 const onError: ErrorRequestHandler = (err, _req, res, next) => {
   // Refused changes and requests Express cannot read carry a 4xx status and a safe message.
