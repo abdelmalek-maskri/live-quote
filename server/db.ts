@@ -18,17 +18,22 @@ export async function createTables() {
 
 export async function transaction<T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect()
-  let failure: Error | undefined
+  let broken = false
   try {
     await client.query('begin')
     const result = await run(client)
     await client.query('commit')
     return result
   } catch (err) {
-    failure = err instanceof Error ? err : new Error(String(err))
+    try {
+      await client.query('rollback')
+    } catch (rollbackErr) {
+      // Closing the connection makes Postgres roll back instead.
+      console.error('Rollback failed:', rollbackErr)
+      broken = true
+    }
     throw err
   } finally {
-    // Passing the error closes the connection, which also rolls the transaction back.
-    client.release(failure)
+    client.release(broken)
   }
 }
