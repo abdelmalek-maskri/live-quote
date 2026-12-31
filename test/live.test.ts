@@ -39,6 +39,15 @@ test('each side sees the other arrive and leave', async () => {
   await seller.until((m) => m.type === 'presence' && m.seller && !m.client)
 })
 
+test('a page that says bye is offline at once', async () => {
+  const q = await openQuote()
+  const [seller, client] = [open(q, 'seller'), open(q, 'client')]
+  await Promise.all([seller.until(both), client.until(both)])
+  seller.received.length = 0
+  client.socket.send('bye')
+  await seller.until((m) => m.type === 'presence' && !m.client)
+})
+
 test('a saved change is announced to both sides and a refused one is not', async () => {
   const q = await openQuote()
   const other = await openQuote()
