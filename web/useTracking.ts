@@ -3,10 +3,10 @@ import type { Section } from './types.ts'
 
 const REPORT_EVERY = 5000
 
-// The section being typed in, as long as it is on screen. Otherwise the one in the middle of the screen.
+// The section being used, as long as it is on screen. Otherwise the one in the middle of the screen.
 function currentSection(): Section {
   const field = document.activeElement
-  if (field?.matches('input, select, textarea')) {
+  if (field?.matches('input, select, textarea, button')) {
     const { top, bottom } = field.getBoundingClientRect()
     const used = field.closest<HTMLElement>('[data-section]')
     if (used && bottom > 0 && top < window.innerHeight) return used.dataset.section as Section

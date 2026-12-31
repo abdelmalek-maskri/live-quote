@@ -570,7 +570,8 @@ input[aria-invalid='true'] {
 }
 
 /* Clears the bar at the top, which is taller for the seller on a phone. */
-.message {
+.message,
+.line {
   scroll-margin-top: 3.5rem;
 }
 

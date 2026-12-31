@@ -36,7 +36,7 @@ export function LineItem({ line, quote, busy, save }: Props) {
   }
 
   return (
-    <li ref={row} className={line.included ? 'line' : 'line line-off'}>
+    <li ref={row} id={`line-${line.id}`} className={line.included ? 'line' : 'line line-off'}>
       <div className="line-what">
         <h3>{line.description}</h3>
         {line.optional &&

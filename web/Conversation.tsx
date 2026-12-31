@@ -90,6 +90,8 @@ export function Conversation({ quote, busy, save, onRead }: Props) {
     if (!saved) return
     setText('')
     setAbout('')
+    // The disabled button loses focus, and the page would no longer know the client is in messages.
+    field.current!.focus()
   }
 
   function putDraft(draft: string) {

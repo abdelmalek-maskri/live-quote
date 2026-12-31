@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Conversation } from './Conversation.tsx'
 import { duration, pounds, when } from './format.ts'
 import { LineItem, type Save } from './LineItem.tsx'
-import type { Activity, Message, Presence, Quote } from './types.ts'
+import { newsSince, type News } from './news.ts'
+import type { Activity, Presence, Quote } from './types.ts'
 import { useLiveQuote } from './useLiveQuote.ts'
 import { useTracking } from './useTracking.ts'
 
@@ -11,13 +12,14 @@ export function QuotePage({ code }: { code: string }) {
   const [readUpTo, setReadUpTo] = useState<number>()
   useTracking(code, quote?.role === 'client')
 
-  const newest = quote?.messages.at(-1)?.id ?? 0
+  const newest = Math.max(0, ...[...(quote?.messages ?? []), ...(quote?.history ?? [])].map((e) => Date.parse(e.created_at)))
   const markRead = useCallback(() => setReadUpTo(newest), [newest])
   useEffect(() => {
     if (quote) {
       document.title = `${quote.title} | Live Quote`
       // On opening, everything the other side wrote since your own last message is still new to you.
-      setReadUpTo((id) => id ?? quote.messages.findLast((m) => m.sender === quote.role)?.id ?? 0)
+      const mine = quote.messages.findLast((m) => m.sender === quote.role)
+      setReadUpTo((at) => at ?? (mine ? Date.parse(mine.created_at) : 0))
     }
   }, [quote])
 
@@ -38,7 +40,7 @@ export function QuotePage({ code }: { code: string }) {
   }
 
   const isSeller = quote.role === 'seller'
-  const unread = quote.messages.filter((m) => m.id > (readUpTo ?? newest) && m.sender !== quote.role)
+  const news = newsSince(quote, readUpTo ?? newest)
 
   return (
     <>
@@ -102,18 +104,27 @@ export function QuotePage({ code }: { code: string }) {
       </main>
 
       <div className="notice" role="status">
-        {unread.length > 0 && <NewMessages messages={unread} from={isSeller ? quote.client_name : quote.seller_name} />}
+        {news.length > 0 && <Notice news={news} from={isSeller ? quote.client_name : quote.seller_name} onRead={setReadUpTo} />}
       </div>
     </>
   )
 }
 
-function NewMessages({ messages, from }: { messages: Message[]; from: string }) {
+function heading(news: News[], from: string) {
+  const suggestions = news.filter((n) => n.kind === 'suggestion').length
+  if (news.length === 1) return suggestions ? `${from} suggests a new price` : `New message from ${from}`
+  const what = suggestions === 0 ? 'messages' : suggestions === news.length ? 'price suggestions' : 'updates'
+  return `${news.length} new ${what} from ${from}`
+}
+
+function Notice({ news, from, onRead }: { news: News[]; from: string; onRead: (at: number) => void }) {
+  const first = news[0]
   return (
-    <a href={`#message-${messages[0].id}`}>
+    // Messages count as read at the end of the conversation. A suggestion is above it, so following the link is enough.
+    <a href={`#${first.anchor}`} onClick={() => first.kind === 'suggestion' && onRead(first.at)}>
       <span className="notice-text">
-        <strong>{messages.length === 1 ? `New message from ${from}` : `${messages.length} new messages from ${from}`}</strong>
-        <span>{messages.at(-1)!.body}</span>
+        <strong>{heading(news, from)}</strong>
+        <span>{news.at(-1)!.text}</span>
       </span>
       <span className="notice-arrow" aria-hidden="true">
         ↓
