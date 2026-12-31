@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { PoolClient } from 'pg'
-import { loadActivity } from './activity.ts'
+import { loadActivities, loadActivity } from './activity.ts'
 import { pool, transaction } from './db.ts'
 import { MAX_PENCE, MAX_QUANTITY, Refusal, requiredText, wholeNumber, type Role } from './rules.ts'
 
@@ -89,19 +89,38 @@ export function createQuote(workspaceId: number, body: Record<string, unknown>) 
   return transaction((client) => insertQuote(client, workspaceId, quote))
 }
 
+// A suggestion waits for a decision, and a client message waits for any later seller message.
+// Deciding on a suggestion also answers the messages about that line.
+const NEEDS_REPLY = `(
+  exists (select from lines where quote_id = quotes.id and suggested_pence is not null)
+  or exists (
+    select from messages m
+    where m.quote_id = quotes.id and m.sender = 'client'
+      and not exists (
+        select from messages reply
+        where reply.quote_id = quotes.id and reply.sender = 'seller' and reply.id > m.id
+      )
+      and not exists (
+        select from price_history h
+        where h.quote_id = quotes.id and h.line_id = m.line_id
+          and h.event in ('approved', 'rejected', 'countered') and h.created_at > m.created_at
+      )
+  )
+) as needs_reply`
+
 export async function listQuotes(workspaceId: number) {
   const { rows } = await pool.query(
-    `select code, title, client_name, version, created_at, accepted_at, ${TOTAL}
+    `select id, code, title, client_name, created_at, accepted_at, ${TOTAL}, ${NEEDS_REPLY}
      from quotes where workspace_id = $1 order by created_at desc, id desc`,
     [workspaceId],
   )
-  return rows
+  const activity = await loadActivities(pool, rows.map((row) => row.id))
+  return rows.map(({ id, ...quote }) => ({ ...quote, activity: activity.get(id) }))
 }
 
-export async function findRole(code: string, workspaceId: number | undefined): Promise<Role | undefined> {
+export async function findOwner(code: string): Promise<number | undefined> {
   const { rows } = await pool.query('select workspace_id from quotes where code = $1', [code])
-  if (!rows[0]) return undefined
-  return rows[0].workspace_id === workspaceId ? 'seller' : 'client'
+  return rows[0]?.workspace_id
 }
 
 export async function loadQuote(code: string, workspaceId: number | undefined) {
